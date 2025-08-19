@@ -4,7 +4,7 @@ This script is used to fine-tune StarCoder2 family models on a java dataset, for
 import torch 
 from datasets import load_dataset, disable_caching
 from transformers import AutoTokenizer, AutoModelForCausalLM, Trainer, TrainingArguments, DataCollatorForLanguageModeling, set_seed
-from peft import IA3Model, IA3Config
+from peft import IA3Model, IA3Config, get_peft_model
 
 
 # parallel processing
@@ -29,11 +29,11 @@ disable_caching()
 set_seed(42) 
 
 wproject = "memtune_peft" # wb project name
-run_name = "IA3_15B" # name of the W&B run (optional)
+run_name = "IA3_3B" # name of the W&B run (optional)
 # training batches
 batch = 5
 # Load base-model and tokenizer from HF-hub
-checkpoint = "bigcode/starcoder2-15b"
+checkpoint = "bigcode/starcoder2-3b"
 # Select the column of interest from the dataset
 text_column = 'content'
 
@@ -69,8 +69,8 @@ dataset_train_20 =  load_dataset("AISE-TUDelft/memtune-tuning_data", name = "20k
 dataset_valid_20 = load_dataset("AISE-TUDelft/memtune-tuning_data", name = "20k", split = 'valid' )
 
 # Pick the columns of interest
-train_20 = dataset_train_20['train'].select_columns(text_column)
-validation_20 = dataset_valid_20['valid'].select_columns(text_column)
+train_20 = dataset_train_20.select_columns(text_column)
+validation_20 = dataset_valid_20.select_columns(text_column)
 
 # Tokenize the sequences
 # Note: StarCoder2 has a context lenght of 8,000 tokens,
@@ -118,18 +118,16 @@ report_to = "wandb"
 # Model configuration for IA3
 config = IA3Config(
     peft_type="IA3",
-    task_type="SEQ_2_SEQ_LM",
+    task_type="CAUSAL_LM",
     target_modules=["c_attn", "mlp.c_proj"],
     feedforward_modules=["mlp.c_proj"],
 )
 
 # Initialize the IA3 model
-model = IA3Model.from_pretrained(
-    model, 
-    config=config,
-    device_map=device_map
+IA3_model = get_peft_model(
+    model,
+    config,
 )
-
 
 # Training arguments
 training_args = TrainingArguments(
@@ -137,6 +135,7 @@ training_args = TrainingArguments(
     overwrite_output_dir=overwrite_output_dir,
     save_strategy = save_strategy,
     eval_strategy = eval_strategy,
+    remove_unused_columns=False,
     
     num_train_epochs=num_train_epochs,
     per_device_train_batch_size=per_device_train_batch_size,
@@ -159,7 +158,7 @@ training_args = TrainingArguments(
     seed = 42)
 
 trainer = Trainer(
-    model = model,
+    model = IA3_model,
     args = training_args,
     data_collator = data_collator,
     train_dataset = training_20,
