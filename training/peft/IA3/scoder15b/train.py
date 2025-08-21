@@ -24,16 +24,16 @@ import os
 Setting the variables.
 """
 
-disable_caching()
+#disable_caching()
 
 set_seed(42) 
 
 wproject = "memtune_peft" # wb project name
-run_name = "IA3_3B" # name of the W&B run (optional)
+run_name = "IA3_15B" # name of the W&B run (optional)
 # training batches
 batch = 5
 # Load base-model and tokenizer from HF-hub
-checkpoint = "bigcode/starcoder2-3b"
+checkpoint = "bigcode/starcoder2-15b"
 # Select the column of interest from the dataset
 text_column = 'content'
 
@@ -128,6 +128,8 @@ IA3_model = get_peft_model(
     model,
     config,
 )
+
+IA3_model.print_trainable_parameters()
 
 # Training arguments
 training_args = TrainingArguments(
